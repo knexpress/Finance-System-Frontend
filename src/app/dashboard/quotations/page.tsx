@@ -758,13 +758,7 @@ export default function QuotationsPage() {
             <table className="text-[11px]" style={{ border: 'none', borderTop: '1px solid #d1d5db' }}>
               <tbody>
                 <tr>
-                  <td style={{ width: '46%', border: 'none', padding: '8px 12px 0 0' }}>
-                    <p className="font-semibold">PH BANK DETAILS</p>
-                    <p>BANCO DE ORO (BDO UNIBANK)</p>
-                    <p>KNEXPRESS DELIVERY SERVICES</p>
-                    <p>004718016361</p>
-                  </td>
-                  <td style={{ width: '54%', border: 'none', padding: '8px 0 0 0', textAlign: 'right' }}>
+                  <td style={{ border: 'none', padding: '8px 0 0 0', textAlign: 'right' }}>
                     <p className="font-semibold">UAE BANK DETAILS</p>
                     <p>RAK BANK (National Bank of Ras Al Khaimah)</p>
                     <p>KNEX DELIVERY SERVICES LLC</p>
