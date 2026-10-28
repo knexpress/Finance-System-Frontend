@@ -1687,11 +1687,15 @@ class ApiClient {
     return this.request('/health');
   }
 
-  async getQuotations(params?: { page?: number; limit?: number; search?: string }) {
+  async getQuotations(params?: { page?: number; limit?: number; search?: string; number?: string; sender?: string; receiver?: string; route?: string }) {
     const query = new URLSearchParams();
     if (params?.page) query.set('page', String(params.page));
     if (params?.limit) query.set('limit', String(params.limit));
     if (params?.search) query.set('search', params.search);
+    if (params?.number) query.set('number', params.number);
+    if (params?.sender) query.set('sender', params.sender);
+    if (params?.receiver) query.set('receiver', params.receiver);
+    if (params?.route) query.set('route', params.route);
     const suffix = query.toString() ? `?${query.toString()}` : '';
     return this.request(`/quotations${suffix}`, {}, false, 0);
   }

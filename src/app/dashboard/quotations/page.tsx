@@ -102,31 +102,31 @@ export default function QuotationsPage() {
   const [receiverQuery, setReceiverQuery] = useState('');
   const [routeQuery, setRouteQuery] = useState<'ALL' | RouteCode>('ALL');
 
+  const hasSearch = Boolean(numberQuery.trim() || senderQuery.trim() || receiverQuery.trim() || routeQuery !== 'ALL');
+
   const loadQuotations = useCallback(async () => {
     setLoading(true);
-    const result = await apiClient.getQuotations({ limit: 100 });
+    const result = await apiClient.getQuotations({
+      limit: hasSearch ? 1000 : 100,
+      number: numberQuery.trim() || undefined,
+      sender: senderQuery.trim() || undefined,
+      receiver: receiverQuery.trim() || undefined,
+      route: routeQuery === 'ALL' ? undefined : routeQuery,
+    });
     if (result.success && Array.isArray(result.data)) {
       setQuotations(result.data as SavedQuotation[]);
     } else {
       toast({ variant: 'destructive', title: 'Error', description: result.error || 'Failed to load quotations' });
     }
     setLoading(false);
-  }, [toast]);
+  }, [toast, hasSearch, numberQuery, senderQuery, receiverQuery, routeQuery]);
 
   useEffect(() => {
-    loadQuotations();
+    const timer = window.setTimeout(() => {
+      loadQuotations();
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [loadQuotations]);
-
-  const filteredQuotations = quotations.filter((quote) => {
-    const number = (quote.quotation_number || '').toLowerCase();
-    const sender = `${quote.sender_name || ''} ${quote.sender_phone || ''}`.toLowerCase();
-    const receiver = `${quote.customer_name || ''} ${quote.customer_phone || ''}`.toLowerCase();
-    if (numberQuery.trim() && !number.includes(numberQuery.trim().toLowerCase())) return false;
-    if (senderQuery.trim() && !sender.includes(senderQuery.trim().toLowerCase())) return false;
-    if (receiverQuery.trim() && !receiver.includes(receiverQuery.trim().toLowerCase())) return false;
-    if (routeQuery !== 'ALL' && quote.route !== routeQuery) return false;
-    return true;
-  });
 
   const actual = parseFloat(actualWeight) || 0;
   const volumetric = parseFloat(volumetricWeight) || 0;
@@ -544,9 +544,7 @@ export default function QuotationsPage() {
           {loading ? (
             <p className="text-sm text-muted-foreground">Loading quotations...</p>
           ) : quotations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No quotations yet.</p>
-          ) : filteredQuotations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No quotations match this search.</p>
+            <p className="text-sm text-muted-foreground">{hasSearch ? 'No quotations match this search.' : 'No quotations yet.'}</p>
           ) : (
             <Table>
               <TableHeader>
@@ -561,7 +559,7 @@ export default function QuotationsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredQuotations.map((quote) => (
+                {quotations.map((quote) => (
                   <TableRow key={quote._id}>
                     <TableCell className="font-medium">{quote.quotation_number}</TableCell>
                     <TableCell>
