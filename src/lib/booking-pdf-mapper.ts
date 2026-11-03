@@ -192,3 +192,12 @@ export async function downloadBookingFormPdf(
   const pdfData = mapBookingRecordToPdfData(fullBooking, options);
   await generateBookingPDF(pdfData);
 }
+
+/** Download KNEXPRESS AWB label PDF (barcodes) via backend for a booking id. */
+export async function downloadBookingAwbPdf(bookingId: string): Promise<void> {
+  const { apiClient } = await import('./api-client');
+  const result = await apiClient.downloadBookingAwbPdf(bookingId);
+  if (!result.success) {
+    throw new Error(result.error || 'Failed to download AWB PDF');
+  }
+}

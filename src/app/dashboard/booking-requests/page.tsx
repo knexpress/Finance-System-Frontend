@@ -55,6 +55,7 @@ import {
 } from '../../../../pdfGenerator';
 import { secureLog } from '@/lib/secure-logger';
 import { resolveReviewerEmployeeId } from '@/lib/booking-auto-review-preference';
+import { downloadBookingAwbPdf } from '@/lib/booking-pdf-mapper';
 
 // Dynamically import heavy modal components to reduce initial bundle size
 const BookingReviewModal = dynamic(() => import('@/components/booking-review-modal'), {
@@ -75,6 +76,7 @@ export default function BookingRequestsPage() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [loadingBookingDetails, setLoadingBookingDetails] = useState(false);
   const [generatingPDFBookingId, setGeneratingPDFBookingId] = useState<string | null>(null);
+  const [generatingAwbBookingId, setGeneratingAwbBookingId] = useState<string | null>(null);
   const [autoReviewEnabled, setAutoReviewEnabled] = useState(false);
   const [autoReviewSettingsLoading, setAutoReviewSettingsLoading] = useState(false);
   const [autoReviewSaving, setAutoReviewSaving] = useState(false);
@@ -462,6 +464,26 @@ export default function BookingRequestsPage() {
     // Invalidate all booking caches and fetch fresh data
     apiCache.invalidate('/bookings');
     fetchBookings(false); // Don't use cache, get fresh data
+  };
+
+  const handleDownloadAwb = async (booking: any) => {
+    try {
+      setGeneratingAwbBookingId(booking._id);
+      await downloadBookingAwbPdf(booking._id);
+      toast({
+        title: 'Downloaded',
+        description: 'KNEXPRESS AWB label PDF saved.',
+      });
+    } catch (error) {
+      secureLog.error('AWB PDF download failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'AWB download failed',
+        description: 'Could not generate AWB PDF. Please try again.',
+      });
+    } finally {
+      setGeneratingAwbBookingId(null);
+    }
   };
 
   const handleDownloadPDF = async (booking: any) => {
@@ -1178,12 +1200,30 @@ export default function BookingRequestsPage() {
                             {generatingPDFBookingId === booking._id ? (
                               <>
                                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                Generating...
+                                Form…
                               </>
                             ) : (
                               <>
                                 <Download className="h-4 w-4 mr-2" />
-                                Download PDF
+                                Form PDF
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => handleDownloadAwb(booking)}
+                            disabled={loadingBookingDetails || generatingAwbBookingId === booking._id}
+                          >
+                            {generatingAwbBookingId === booking._id ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                AWB…
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-4 w-4 mr-2" />
+                                AWB
                               </>
                             )}
                           </Button>

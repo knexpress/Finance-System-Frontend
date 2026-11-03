@@ -1003,6 +1003,65 @@ class ApiClient {
     return this.request(`/invoices-unified/${id}`);
   }
 
+  /**
+   * Download KNEXPRESS waybill / AWB PDF for a unified invoice.
+   */
+  async downloadInvoiceAwbPdf(id: string): Promise<{ success: boolean; fileName?: string; error?: string }> {
+    try {
+      if (!this.token && typeof window !== 'undefined') {
+        this.token = getAuthToken();
+      }
+      const url = `${this.baseUrl}/invoices-unified/${encodeURIComponent(id)}/awb`;
+      const headers: Record<string, string> = {
+        Accept: 'application/pdf',
+      };
+      if (this.token) {
+        headers['Authorization'] = `Bearer ${this.token}`;
+      }
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        let error = `Failed to download waybill (${response.status})`;
+        try {
+          const body = await response.json();
+          if (body?.error) error = body.error;
+        } catch {
+          /* ignore non-JSON error bodies */
+        }
+        return { success: false, error };
+      }
+
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = /filename="?([^";]+)"?/i.exec(disposition);
+      const fileName = match?.[1] || `KNEXPRESS-AWB-invoice-${id}.pdf`;
+
+      if (typeof window !== 'undefined') {
+        const objectUrl = window.URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.URL.revokeObjectURL(objectUrl);
+      }
+
+      return { success: true, fileName };
+    } catch (error: any) {
+      secureLog.error('Invoice AWB PDF download failed', error);
+      return {
+        success: false,
+        error: error?.message || 'Failed to download waybill PDF',
+      };
+    }
+  }
+
   async remitInvoiceUnified(id: string) {
     return this.request(`/invoices-unified/${id}/remit`, {
       method: 'PATCH',
@@ -1477,6 +1536,66 @@ class ApiClient {
     return this.request(`/bookings/${id}/review`, {}, useCache, 0); // No cache for review data
   }
 
+  /**
+   * Download KNEXPRESS AWB / shipping-label PDF (with barcodes) for a booking.
+   * Triggers a browser file download. Returns filename on success.
+   */
+  async downloadBookingAwbPdf(id: string): Promise<{ success: boolean; fileName?: string; error?: string }> {
+    try {
+      if (!this.token && typeof window !== 'undefined') {
+        this.token = getAuthToken();
+      }
+      const url = `${this.baseUrl}/bookings/${encodeURIComponent(id)}/awb`;
+      const headers: Record<string, string> = {
+        Accept: 'application/pdf',
+      };
+      if (this.token) {
+        headers['Authorization'] = `Bearer ${this.token}`;
+      }
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        let error = `Failed to download AWB (${response.status})`;
+        try {
+          const body = await response.json();
+          if (body?.error) error = body.error;
+        } catch {
+          /* ignore non-JSON error bodies */
+        }
+        return { success: false, error };
+      }
+
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = /filename="?([^";]+)"?/i.exec(disposition);
+      const fileName = match?.[1] || `KNEXPRESS-AWB-${id}.pdf`;
+
+      if (typeof window !== 'undefined') {
+        const objectUrl = window.URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.URL.revokeObjectURL(objectUrl);
+      }
+
+      return { success: true, fileName };
+    } catch (error: any) {
+      secureLog.error('AWB PDF download failed', error);
+      return {
+        success: false,
+        error: error?.message || 'Failed to download AWB PDF',
+      };
+    }
+  }
+
   async getBookingsByStatus(reviewStatus: string, filters?: { awb?: string }, useCache: boolean = true) {
     // Build query string from filters
     const queryParams = new URLSearchParams();
@@ -1625,9 +1744,12 @@ class ApiClient {
       'origin_place',
       'destination_place',
       'shipment_status',
-      'batch_no', // Legacy field, kept for backward compatibility
+      'batch_no',
+      'batch_number',
       'invoice_number',
-      'invoice.batch_number', // Batch number from invoices collection
+      'invoice.batch_number',
+      'invoice.invoice_id',
+      'invoice._id',
       'service_code',
       'service',
       'sender.completeAddress',

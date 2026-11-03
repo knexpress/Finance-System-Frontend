@@ -25,7 +25,7 @@ import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Download, Loader2, Search, User } from 'lucide-react';
-import { downloadBookingFormPdf } from '@/lib/booking-pdf-mapper';
+import { downloadBookingAwbPdf, downloadBookingFormPdf } from '@/lib/booking-pdf-mapper';
 import { secureLog } from '@/lib/secure-logger';
 
 type NameHit = {
@@ -67,6 +67,7 @@ export default function BookingFormsPage() {
     beforeId?: string;
   } | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadingAwbId, setDownloadingAwbId] = useState<string | null>(null);
   const [lastQuery, setLastQuery] = useState<{ awb?: string; name?: string } | null>(null);
   const searchSeq = useRef(0);
   const { toast } = useToast();
@@ -283,6 +284,26 @@ export default function BookingFormsPage() {
     }
   };
 
+  const handleDownloadAwb = async (row: BookingSummary) => {
+    try {
+      setDownloadingAwbId(row._id);
+      await downloadBookingAwbPdf(row._id);
+      toast({
+        title: 'Downloaded',
+        description: 'KNEXPRESS AWB label PDF saved.',
+      });
+    } catch (error) {
+      secureLog.error('AWB PDF download failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'AWB download failed',
+        description: 'Could not generate AWB PDF. Please try again.',
+      });
+    } finally {
+      setDownloadingAwbId(null);
+    }
+  };
+
   const formatReviewStatus = (status?: string) => {
     const s = (status || 'not reviewed').toLowerCase().trim();
     if (s === 'reviewed' || s === 'approved') return { label: 'Reviewed', variant: 'default' as const };
@@ -481,25 +502,46 @@ export default function BookingFormsPage() {
                         {formatDate(row.createdAt) || '—'}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={downloadingId === row._id}
-                          onClick={() => handleDownloadPdf(row)}
-                        >
-                          {downloadingId === row._id ? (
-                            <>
-                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              PDF…
-                            </>
-                          ) : (
-                            <>
-                              <Download className="h-4 w-4 mr-2" />
-                              Download PDF
-                            </>
-                          )}
-                        </Button>
+                        <div className="flex justify-end gap-2 flex-wrap">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={downloadingId === row._id}
+                            onClick={() => handleDownloadPdf(row)}
+                          >
+                            {downloadingId === row._id ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                PDF…
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-4 w-4 mr-2" />
+                                Form PDF
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="default"
+                            size="sm"
+                            disabled={downloadingAwbId === row._id}
+                            onClick={() => handleDownloadAwb(row)}
+                          >
+                            {downloadingAwbId === row._id ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                AWB…
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-4 w-4 mr-2" />
+                                Download AWB
+                              </>
+                            )}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -588,28 +630,48 @@ export default function BookingFormsPage() {
             </div>
           ) : null}
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2 sm:gap-0 flex-wrap">
             <Button type="button" variant="outline" onClick={() => setSelectedSummary(null)}>
               Close
             </Button>
             {selectedSummary ? (
-              <Button
-                type="button"
-                disabled={downloadingId === selectedSummary._id}
-                onClick={() => handleDownloadPdf(selectedSummary)}
-              >
-                {downloadingId === selectedSummary._id ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    PDF…
-                  </>
-                ) : (
-                  <>
-                    <Download className="h-4 w-4 mr-2" />
-                    Download PDF
-                  </>
-                )}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={downloadingId === selectedSummary._id}
+                  onClick={() => handleDownloadPdf(selectedSummary)}
+                >
+                  {downloadingId === selectedSummary._id ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      PDF…
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4 mr-2" />
+                      Form PDF
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={downloadingAwbId === selectedSummary._id}
+                  onClick={() => handleDownloadAwb(selectedSummary)}
+                >
+                  {downloadingAwbId === selectedSummary._id ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      AWB…
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download AWB
+                    </>
+                  )}
+                </Button>
+              </>
             ) : null}
           </DialogFooter>
         </DialogContent>

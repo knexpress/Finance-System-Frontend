@@ -110,11 +110,14 @@ interface Booking {
   origin_place?: string;
   destination_place?: string;
   shipment_status?: string;
-  batch_no?: string; // Legacy field, will be replaced by invoice.batch_number
+  batch_no?: string;
+  batch_number?: string;
   invoice_id?: string;
   invoice_number?: string;
   invoice?: {
-    batch_number?: string; // Batch number from invoices collection
+    batch_number?: string;
+    invoice_id?: string;
+    _id?: string;
   };
   service_code?: string;
   service?: string;
@@ -238,12 +241,21 @@ export default function ReviewRequestsPage() {
     ).sort();
   }, [bookings, getAwbNumber]);
 
+  const getBatchNumber = useCallback((booking: Booking): string => {
+    const raw =
+      booking.invoice?.batch_number ||
+      booking.batch_number ||
+      booking.batch_no ||
+      '';
+    return String(raw).trim();
+  }, []);
+
   // Get unique batch numbers with counts
   const batchNumbersWithCounts = useMemo(() => {
     const batchMap = new Map<string, { count: number; bookingIds: string[] }>();
     
     bookings.forEach(booking => {
-      const batchNumber = booking.invoice?.batch_number || booking.batch_no;
+      const batchNumber = getBatchNumber(booking);
       if (batchNumber) {
         if (!batchMap.has(batchNumber)) {
           batchMap.set(batchNumber, { count: 0, bookingIds: [] });
@@ -262,7 +274,7 @@ export default function ReviewRequestsPage() {
         bookingIds: info.bookingIds
       }))
       .sort((a, b) => a.batchNumber.localeCompare(b.batchNumber));
-  }, [bookings]);
+  }, [bookings, getBatchNumber]);
 
   // Filter AWB suggestions based on search input
   const awbSuggestions = useMemo(() => {
@@ -717,9 +729,8 @@ export default function ReviewRequestsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {/* Batch number fetched from invoices collection */}
                           {(() => {
-                            const batchNumber = booking.invoice?.batch_number || booking.batch_no;
+                            const batchNumber = getBatchNumber(booking);
                             return batchNumber ? (
                             <Badge variant="outline" className="flex items-center gap-1">
                               <Layers className="h-3 w-3" />

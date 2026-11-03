@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Eye, TrendingUp, FileSpreadsheet, X } from 'lucide-react';
+import { Eye, TrendingUp, FileSpreadsheet, X, Download, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import * as XLSX from 'xlsx';
 import { apiClient } from '@/lib/api-client';
@@ -30,6 +30,39 @@ interface InvoicesTableProps {
 export default function InvoicesTable({ invoices, department, onRemit, onCancel }: InvoicesTableProps) {
     const { toast } = useToast();
     const [isExporting, setIsExporting] = useState(false);
+    const [downloadingWaybillId, setDownloadingWaybillId] = useState<string | null>(null);
+
+    const handleDownloadWaybill = async (invoice: any) => {
+        const id = invoice?._id;
+        if (!id) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Invoice ID not available for waybill download.',
+            });
+            return;
+        }
+        try {
+            setDownloadingWaybillId(String(id));
+            const result = await apiClient.downloadInvoiceAwbPdf(String(id));
+            if (!result.success) {
+                throw new Error(result.error || 'Failed to download waybill');
+            }
+            toast({
+                title: 'Downloaded',
+                description: 'KNEXPRESS waybill PDF saved.',
+            });
+        } catch (error: any) {
+            secureLog.error('Invoice waybill download failed', error);
+            toast({
+                variant: 'destructive',
+                title: 'Waybill download failed',
+                description: error?.message || 'Could not generate waybill PDF.',
+            });
+        } finally {
+            setDownloadingWaybillId(null);
+        }
+    };
 
     // Ensure invoices is always an array
     const safeInvoices = Array.isArray(invoices) ? invoices : [];
@@ -907,12 +940,30 @@ export default function InvoicesTable({ invoices, department, onRemit, onCancel 
                                 </Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                                <div className="flex gap-2 justify-end">
+                                <div className="flex gap-2 justify-end flex-wrap">
                                     <Button asChild variant="outline" size="sm">
                                         <Link href={`/dashboard/invoices/${invoice._id}`}>
                                             <Eye className="mr-2 h-4 w-4" />
                                             View
                                         </Link>
+                                    </Button>
+                                    <Button
+                                        variant="default"
+                                        size="sm"
+                                        disabled={downloadingWaybillId === String(invoice._id)}
+                                        onClick={() => handleDownloadWaybill(invoice)}
+                                    >
+                                        {downloadingWaybillId === String(invoice._id) ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Waybill…
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Download className="mr-2 h-4 w-4" />
+                                                Waybill
+                                            </>
+                                        )}
                                     </Button>
                                     {onRemit && invoice.status === 'COLLECTED_BY_DRIVER' && (
                                         <Button 

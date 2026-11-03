@@ -16,6 +16,7 @@ import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { secureLog } from '@/lib/secure-logger';
 import { resolveReviewerEmployeeId } from '@/lib/booking-auto-review-preference';
+import { downloadBookingAwbPdf } from '@/lib/booking-pdf-mapper';
 import { CheckCircle, X, Loader2, Image as ImageIcon, XCircle, Download } from 'lucide-react';
 import {
   generateBookingPDF,
@@ -44,6 +45,7 @@ export default function BookingReviewModal({
 }: BookingReviewModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isGeneratingAwb, setIsGeneratingAwb] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [viewingImageTitle, setViewingImageTitle] = useState<string>('');
   const [showRejectModal, setShowRejectModal] = useState(false);
@@ -216,6 +218,26 @@ export default function BookingReviewModal({
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDownloadAwb = async () => {
+    try {
+      setIsGeneratingAwb(true);
+      await downloadBookingAwbPdf(booking._id);
+      toast({
+        title: 'Downloaded',
+        description: 'KNEXPRESS AWB label PDF saved.',
+      });
+    } catch (error) {
+      secureLog.error('AWB PDF download failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'AWB download failed',
+        description: 'Could not generate AWB PDF. Please try again.',
+      });
+    } finally {
+      setIsGeneratingAwb(false);
     }
   };
 
@@ -600,25 +622,44 @@ export default function BookingReviewModal({
               ).toUpperCase()}
             </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-1"
-                onClick={handleDownloadPDF}
-                disabled={isGeneratingPDF}
-              >
-                {isGeneratingPDF ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Download className="h-4 w-4 mr-2" />
-                    Download PDF
-                  </>
-                )}
-              </Button>
+              <div className="flex flex-col gap-2 mt-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadPDF}
+                  disabled={isGeneratingPDF}
+                >
+                  {isGeneratingPDF ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Form…
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4 mr-2" />
+                      Form PDF
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleDownloadAwb}
+                  disabled={isGeneratingAwb}
+                >
+                  {isGeneratingAwb ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      AWB…
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download AWB
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </DialogHeader>
 

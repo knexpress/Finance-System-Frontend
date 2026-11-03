@@ -10,7 +10,7 @@ import { isPhToUaeService, isUaeToPhService } from '@/lib/invoice-request-utils'
 import { parseDecimal } from '@/lib/invoice-utils';
 import { useParams, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, FileText, Receipt, AlertCircle, Download, Printer, FileSpreadsheet, Database } from 'lucide-react';
+import { ArrowLeft, FileText, Receipt, AlertCircle, Download, Printer, FileSpreadsheet, Database, Loader2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -52,6 +52,7 @@ export default function InvoicePage() {
         invoiceRequest: any | null;
     } | null>(null);
     const [loadingRequestDataSources, setLoadingRequestDataSources] = useState(false);
+    const [downloadingWaybill, setDownloadingWaybill] = useState(false);
     const [savingEdit, setSavingEdit] = useState(false);
     // Local state for COD invoice edits (frontend-only, does not affect backend)
     const [localCodEdits, setLocalCodEdits] = useState<any>(null);
@@ -1617,6 +1618,38 @@ export default function InvoicePage() {
         window.print();
     };
 
+    const handleDownloadWaybill = async () => {
+        const id = invoice?._id || invoiceId;
+        if (!id) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Invoice ID not available for waybill download.',
+            });
+            return;
+        }
+        try {
+            setDownloadingWaybill(true);
+            const result = await apiClient.downloadInvoiceAwbPdf(String(id));
+            if (!result.success) {
+                throw new Error(result.error || 'Failed to download waybill');
+            }
+            toast({
+                title: 'Downloaded',
+                description: 'KNEXPRESS waybill PDF saved.',
+            });
+        } catch (error: any) {
+            secureLog.error('Waybill download failed', error);
+            toast({
+                variant: 'destructive',
+                title: 'Waybill download failed',
+                description: error?.message || 'Could not generate waybill PDF.',
+            });
+        } finally {
+            setDownloadingWaybill(false);
+        }
+    };
+
     // Download as PDF function
     const handleDownloadPDF = async () => {
         try {
@@ -2658,6 +2691,23 @@ export default function InvoicePage() {
                         >
                             <Download className="h-4 w-4 mr-2" />
                             Download PDF
+                        </Button>
+                        <Button
+                            variant="default"
+                            onClick={handleDownloadWaybill}
+                            disabled={downloadingWaybill}
+                        >
+                            {downloadingWaybill ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Waybill…
+                                </>
+                            ) : (
+                                <>
+                                    <Download className="h-4 w-4 mr-2" />
+                                    Download Waybill
+                                </>
+                            )}
                         </Button>
                         <Button
                             variant="outline"

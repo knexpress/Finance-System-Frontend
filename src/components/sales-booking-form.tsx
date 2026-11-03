@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Download, Loader2, CheckCircle, Trash2 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { resolveReviewerEmployeeId } from '@/lib/booking-auto-review-preference';
+import { downloadBookingAwbPdf } from '@/lib/booking-pdf-mapper';
 import { secureLog } from '@/lib/secure-logger';
 import {
   Dialog,
@@ -54,6 +55,7 @@ export default function SalesBookingForm({
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [createdBooking, setCreatedBooking] = useState<any>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isGeneratingAwb, setIsGeneratingAwb] = useState(false);
   const { toast } = useToast();
 
   // Debug: Log dialog state changes (dev only)
@@ -763,6 +765,36 @@ export default function SalesBookingForm({
   const handleClose = () => {
     setIsFormOpen(false);
     resetForm();
+  };
+
+  const handleDownloadAwb = async () => {
+    if (!createdBooking) return;
+    const bookingId = createdBooking._id || createdBooking.id;
+    if (!bookingId) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Booking ID not found. Cannot generate AWB.',
+      });
+      return;
+    }
+    try {
+      setIsGeneratingAwb(true);
+      await downloadBookingAwbPdf(bookingId);
+      toast({
+        title: 'Downloaded',
+        description: 'KNEXPRESS AWB label PDF saved.',
+      });
+    } catch (error) {
+      secureLog.error('AWB PDF download failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'AWB download failed',
+        description: 'Could not generate AWB PDF. Please try again.',
+      });
+    } finally {
+      setIsGeneratingAwb(false);
+    }
   };
 
   const handleDownloadPDF = async () => {
@@ -1643,6 +1675,24 @@ export default function SalesBookingForm({
               </p>
             </div>
             <Button
+              onClick={handleDownloadAwb}
+              disabled={isGeneratingAwb}
+              className="w-full"
+            >
+              {isGeneratingAwb ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Generating AWB...
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4 mr-2" />
+                  Download AWB
+                </>
+              )}
+            </Button>
+            <Button
+              variant="outline"
               onClick={handleDownloadPDF}
               disabled={isGeneratingPDF}
               className="w-full"
@@ -1655,7 +1705,7 @@ export default function SalesBookingForm({
               ) : (
                 <>
                   <Download className="h-4 w-4 mr-2" />
-                  Download PDF
+                  Download Form PDF
                 </>
               )}
             </Button>
