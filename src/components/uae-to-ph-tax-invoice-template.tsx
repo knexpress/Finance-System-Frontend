@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { shouldBillToReceiverOnly } from '@/lib/bill-to-receiver-invoices';
 import QRCode from './qr-code';
 
 export interface UaeToPhTaxInvoiceData {
@@ -88,6 +89,14 @@ export default function UaeToPhTaxInvoiceTemplate({ data }: UaeToPhTaxInvoiceTem
   const taxRate = data.charges.taxRate;
   const taxSummaryLabel =
     taxAmount > 0 ? `TOTAL TAX ON SALES ${taxRate > 0 ? taxRate : 5}%` : 'TOTAL SALES TAX 0%';
+
+  const billToReceiver = shouldBillToReceiverOnly(data.invoiceNumber);
+  const billToName = billToReceiver
+    ? data.receiverInfo.name
+    : data.senderInfo.name || data.receiverInfo.name;
+  const billToAddress = billToReceiver
+    ? data.receiverInfo.address
+    : data.senderInfo.address;
   const taxSummaryAmount = taxAmount > 0 ? taxAmount : 0;
   // Keep TOTAL AED aligned with visible rows in this template.
   const total = subtotal + taxAmount;
@@ -129,12 +138,15 @@ export default function UaeToPhTaxInvoiceTemplate({ data }: UaeToPhTaxInvoiceTem
         <div className="grid grid-cols-2 gap-8 mb-6 text-sm">
           <div>
             <p className="font-semibold mb-2">Bill To :</p>
-            <p className="font-medium">{data.senderInfo.name || data.receiverInfo.name}</p>
-            <p className="whitespace-pre-line leading-relaxed">{data.senderInfo.address}</p>
+            <p className="font-medium">{billToName}</p>
+            <p className="whitespace-pre-line leading-relaxed">{billToAddress}</p>
             {data.receiverInfo.emirate && data.receiverInfo.emirate !== 'N/A' && (
               <p>{data.receiverInfo.emirate}</p>
             )}
-            <p>UAE</p>
+            {!billToReceiver && <p>UAE</p>}
+            {billToReceiver && data.receiverInfo.mobile ? (
+              <p>{data.receiverInfo.mobile}</p>
+            ) : null}
             {data.receiverInfo.trn ? (
               <p className="mt-2">
                 <span className="font-medium">TRN :</span> {data.receiverInfo.trn}
